@@ -1,0 +1,486 @@
+코드 서명(code signing)
+
+누가 만들었고 변조되지 않았다
+증명
+
+provisioning profile
+이 앱을 이 조건에서 실행해도 된다
+애플의 서명된 허가서
+
+---
+
+code signing
+개발자의 개인 키로 앱에 디지털 서명을 붙여 신원과 무결성을 증명
+
+signing certificate
+애플이 인증 기관(CA, Certificate Authority)으로서 
+"이 공개 키는 이 개발자 것"이라고 보증한 문서
+
+---
+
+App ID
+
+Team ID, bundle identifier를 합친
+앱의 등록 이름
+
+---
+
+권한 자격 (entitlements)
+앱이 쓸 수 있는 기능의 선언
+
+provisioning
+대상을 미리 설정해 "사용 가능한 상태"로 만드는 일
+
+---
+
+프로비저닝 프로파일
+.mobileprovision
+
+---
+
+프로비저닝 프로파일 구성
+앱 식별자, 권한 자격, 인증서
+
+허가서(permission slip)
+
+위·변조 방지는 애플 자신의 서명이 맡으므로, 
+내려받은 뒤에는 내용을 고칠 수 없습니다
+
+---
+
+개발자가 개인 키를 만들고 인증서 서명 요청(CSR, Certificate Signing Request)을 보내면 
+애플이 서명 인증서를 발급합니다
+
+앱 식별자를 등록하고 필요한 기능을 켭니다
+
+애플이 이들을 묶어 프로비저닝 프로파일을 발급합니다
+
+Xcode가 빌드 후 개인 키로 코드 서명을 합니다
+
+---
+
+prōvidēre
+앞을 보다
+
+provisio
+예견, 마련하는 행위
+
+교황이 성직록(benefice) 후임을 미리 지명하는 일
+
+보급
+"대비"에서 "미리 갖춰 둔 물자"로 구체화
+항해 시대에는 출항 전 식량·밧줄·무기·계기를 실어 두는 일이 곧 provisioning
+
+전화 산업
+고객 회선을 알맞은 망에 연결되도록 설정하는 통신사 업무
+
+OAM&P, Operations, Administration, Maintenance and Provisioning
+
+---
+
+이동통신
+초점이 "개통"으로 옮겨 가
+가입자 정보를 망 데이터베이스에 써 넣어 
+서비스를 활성화하는 일을 뜻하게
+
+---
+
+signum
+표식, 군기, 인장
+signare
+표시하다, 인장을 찍다
+
+"십자 성호를 긋다"
+
+"이름을 써서 승인하다"
+
+인장과 자필 서명은 
+신원, 동의, 문서 봉인이라는 세 기능을 겸했습니다
+
+---
+
+1976년
+Diffie와 Hellman이 디지털 서명 개념을 제안
+
+RSA(Rivest–Shamir–Adleman)가 이를 구현했습니다
+
+1988년 X.509 인증서 표준
+공개 키 기반 구조(PKI, Public Key Infrastructure)가 갖춰집니다
+
+서명
+개인 키로만 만들 수 있고 공개 키로 누구나 검증하는 표식
+
+---
+
+provision
+시간
+
+---
+
+주어가 신으로 바뀌어 섭리가 됩니다
+providence
+providens -> prudent
+
+---
+
+예방 조치를 취하다, 장래에 대비하다
+대비
+provisional(임시의)
+
+---
+
+공급
+준비한 것을 대어 준다
+provisions 
+식량, 보급
+
+---
+
+조건
+법 조항 (provision)
+proviso quod
+provided that
+사전에 조건으로 정해 둔다
+
+---
+
+충당금
+아직 터지지 않은 손실을 미리 잡아 둔다
+
+---
+
+provision
+쓸 수 있는 상태로 갖춰 놓는다
+사전 작업
+
+계정과 자원을 대어 주되 
+"시스템을 쓸 수 있게" 하는 것
+
+---
+
+페이지와 자원의 해시가 슬롯에 담기고, 
+슬롯들이 다시 코드 디렉터리 해시(CDHash, Code Directory Hash)로 줄어들고, 
+개인 키 연산은 이 값에만 걸립니다
+
+---
+
+실행 파일을 페이지(page) 단위로 잘라 각각 해시합니다
+전체를 미리 읽지 않고 실행하면서 그때그때 대조
+
+---
+
+이미지나 문자열 같은 자원은
+_CodeSignature/CodeResources라는 목록에 해시로 등재
+
+---
+
+special slots
+음수 번호 칸에는 
+Info.plist, 요구 사항(requirements), 자원 목록, 권한 자격의 해시
+
+---
+
+CodeDirectory
+위 해시를 모두 모은 장부
+
+---
+
+저장 위치는 Mach-O(Mach Object) 실행 파일 안의 
+__LINKEDIT 세그먼트
+
+---
+
+봉인되는 것
+
+내용: 코드 페이지와 자원. 한 바이트라도 바뀌면 해시가 어긋납니다
+정체: 번들 식별자, 팀 식별자. 
+코드 디렉터리 해시 한 줄이 
+서명 전체를 대표하는 지문으로 통합니다
+
+---
+
+서명 속 "주장"을 프로비저닝 프로파일의 허용 범위와 대조
+
+---
+
+profile
+filum("실")
+
+옷 가장자리를 두르는 가는 색 테두리 천
+스케치와 윤곽 일반, 특히 얼굴 윤곽으로
+
+---
+
+인물 소개: 사람의 윤곽을 글로 그린 약전
+
+데이터: 선이 숫자로 바뀝니다
+검사 점수를 나타낸 그래프나 표
+대상의 특징을 보여 주는 데이터 집합
+
+---
+
+"핵심 특징만 따낸다"는 발상
+무엇을 잘라냈는가
+
+식별에 충분한 경계선
+
+---
+
+기술형: "이 대상은 이렇다."
+규정형: "이 대상에는 이렇게 적용하라."
+  이름 붙은 설정 묶음
+  유닉스의 .profile
+  .mobileconfig
+
+---
+
+여기서 code는 실행 파일만이 아니라 bundle 안에서 
+실행을 규정하는 것 전부
+
+---
+
+마지막 단계가 해시라면 그 값은 누구나 다시 만들 수 있어서
+파일 묶음 전체가 한 덩어리라는 사실을 아무도 보증하지 못합니다
+
+private key가 등장하는 것은 맨 끝 한 번뿐입니다
+
+page와 resource의 해시가 slot에 모이고
+그 slot들이 cdhash로 요약된 다음에야 
+서명이 이뤄집니다
+
+---
+
+실행 파일
+
+고정 크기 조각인 page로 잘리고
+page마다 계산된 해시가 CodeDirectory에 줄지어 적힙니다
+
+이미지
+실행 코드가 아닌 것
+
+_CodeSignature/CodeResources라는 XML plist에 파일 단위로 적힙니다
+그 plist 자체의 해시가 다시 CodeDirectory의 special slot(-3번)에 들어갑니다
+
+이 CodeDirectory 의 해시가 cdhash
+
+---
+
+private key로 CodeDirectory에 대한 CMS(Cryptographic Message Syntax) signature를 한 번 만들고 
+certificate를 동봉합니다
+
+이 묶음 전체가 code signature
+
+---
+
+서명
+감추는 것이 없고, 원본 옆에 검증용 값을 덧붙일 뿐
+
+---
+
+내 자격과 요구를 말하는 문서는 code signature
+
+certificate가 "나는 누구다"를
+그 안의 entitlements가 "나는 이것을 쓰겠다"를 말합니다
+
+---
+
+provisioning profile
+이 certificate로 서명된, 이 App ID의 앱은, 
+이 기기들에서, 이 날짜까지, 이 entitlements 한도 안에서 실행해도 된다
+Apple이 서명해 둔 문서
+
+---
+
+내 certificate를 믿어도 된다는 Apple의 말이 앱보다 먼저 준비되어 있어야 합니다
+기기는 실행 시점에 두 문서를 대조합니다
+
+---
+
+MyApp.xcarchive/Products/Applications/     (IPA에서는 Payload/)
+└── MyApp.app/                             ← bundle
+    ├── MyApp                              ← Mach-O 실행 파일
+    │    └── __LINKEDIT segment 안, LC_CODE_SIGNATURE가 가리키는 구간
+    │         └── SuperBlob                ← code signature 본체
+    │              ├── CodeDirectory
+    │              ├── Requirements
+    │              ├── Entitlements
+    │              └── CMS signature (certificate 포함)
+    ├── _CodeSignature/CodeResources       ← code signature의 보조 장부
+    ├── embedded.mobileprovision           ← provisioning profile
+    ├── Info.plist
+    └── Frameworks/...                      ← 각자 자기 code signature 보유
+
+---
+
+provisioning profile
+
+iOS에서는 embedded.mobileprovision
+macOS에서는 embedded.provisionprofile
+
+넣어 주는 주체는 archive 단계의 xcodebuild
+
+---
+
+CMS 서명 봉투
+안은 XML plist
+
+DeveloperCertificates, 
+Entitlements, 
+ProvisionedDevices, 
+ExpirationDate
+
+---
+
+~/Library/MobileDevice/Provisioning Profiles
+~/Library/Developer/Xcode/UserData/Provisioning Profiles
+
+---
+
+code signature
+
+주소는 LC_CODE_SIGNATURE라는 load command가 쥐고 있습니다
+SuperBlob을 열면 blob이 차례로 나옵니다
+CodeDirectory, Requirements, Entitlements(XML과 DER 두 형식), CMS signature
+
+---
+
+entitlements의 거처는 code signature 데이터 안
+프로젝트의 .entitlements 파일은 서명할 때 그 안으로 복사되는 원본
+
+---
+
+private key는 Mac의 Keychain에
+
+---
+
+codesign -dvvv MyApp.app                                 # code signature 요약, cdhash
+codesign -d --entitlements - MyApp.app                   # 앱이 주장하는 entitlements
+security cms -D -i MyApp.app/embedded.mobileprovision    # Apple이 허락한 내용
+otool -l MyApp.app/MyApp | grep -A3 LC_CODE_SIGNATURE    # SuperBlob의 offset과 size
+
+---
+
+provisioning profile은 bundle 최상위에 있는 embedded.mobileprovision이라는 파일 전체입니다
+
+code signature는 실행 파일 Mach-O의 __LINKEDIT segment 안에 SuperBlob으로 들어 있고
+
+---
+
+proprius
+자기 자신의 것
+proprietas
+소유
+누구의 것인가
+
+---
+
+ad("~에게")와 tribuere("배정하다, 나눠 주다")
+attribuere의 과거분사, 곧 "배정된 것"
+
+주는 손
+
+---
+
+미술에서는 인물을 알아보게 하려고 
+곁에 그려 넣는 물건, 예컨대 권력을 나타내는 홀(scepter)을 attribute
+
+---
+
+누군가 붙여 준 표지
+metadata나 tag
+
+---
+
+quality
+poios, qualis 의문사에 명사 어미를 붙인 조어
+
+---
+
+characteristic
+kharaktēr
+새겨 넣은 자국
+
+trait
+tractus, 그은 한 획
+
+---
+
+한 species에만, 그 전부에게, 언제나 속해야 했고
+그러면서도 essence에는 들지 않는 것
+
+근대
+
+물질의 properties
+아무 특성에나 쓰이는 말로 묽어졌습니다
+
+attribute
+Descartes와 Spinoza에게서 substance의 본질을 이루는 것
+
+---
+
+class 안의 것들을 통틀어 부르는 첫 이름은 attribute였습니다
+설계자가 세계를 모델링하며 대상에 매겨 주는 것이니 어원과 맞습니다
+database의 column이 attribute로 불리는 것도 같은 계보
+
+---
+
+member는 Simula에서 아직 수학의 말이었습니다
+class를 집합으로 보고 그 원소인 object를 가리켰습니다
+
+class 안의 변수와 함수를 member라 부르는 용법은 C++에서 굳었습니다
+
+---
+
+instance variable이라는 이름은 Smalltalk 쪽 전통
+다른 object의 손이 닿지 않는 것이 원칙
+
+---
+
+field
+punched card와 서식에서 값이 들어갈 칸을 뜻하던 말
+어디에 저장되는가에 답합니다
+
+---
+
+property
+바깥에서는 변수처럼 읽고 쓰지만 안에서는 accessor가 일하는 것이라는 뜻
+
+Objective-C 
+declared property의 정체는 accessor method를 선언하고 구현하는 간편한 수단
+
+Swift
+값을 instance 안에 두는 stored property
+계산하는 computed property
+
+---
+
+JavaScript
+object가 가진 것이 property
+
+property 하나하나에 대해 
+쓸 수 있는가, 열거되는가, 설정을 바꿀 수 있는가를 
+정해 두는 것이 attribute
+
+---
+
+attribute를 찾으려면 HTML source를
+property를 찾으려면 DOM object를
+
+---
+
+property는 object에게 "네 것이 무엇이냐"고 물어 얻는 것이고
+
+attribute는 작성자가 바깥에서 붙여 compiler, browser, runtime 같은 제3자에게 읽히는 것
+
+---
+
+Python은 dot 뒤에 오는 것을 모두 attribute라 부르고
+accessor로 뒷받침된 것만 property
+
+---
+
+관점: 대상 자신의 것인가(property), 바깥에서 매긴 것인가(attribute).
+층위: 저장되는 자리인가(field, instance variable), 접근하는 창구인가(property)
+수명: 대상에 속해 남는가, 한 번의 호출에 속했다 사라지는가(parameter).
+
+---
