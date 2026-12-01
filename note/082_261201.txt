@@ -1,0 +1,517 @@
+hash function, 파일이 바뀌었는지 어떻게 아나?
+
+개인키(private key), 공개키(public key), 남이 흉내 낼 수 없는 값을 어떻게 만드나?
+
+서명(signature), Step 1과 Step 2를 합치면 무엇이 보장되나?
+
+인증서(certificate), 이 공개키가 누구 것인지 어떻게 적어 두나?
+
+CA(Certificate Authority, 인증기관), 처음 보는 상대의 공개키를 어떻게 믿나?
+
+Android의 신뢰 방식, Android는 왜 CA 없이도 되나?
+
+---
+
+integrity(무결성): 이 파일이 만들어진 뒤로 한 비트도 바뀌지 않았나?
+authenticity(출처 확인): 이 파일을 만든 사람이 정말 1.0을 만든 그 개발자인가?
+
+---
+
+공격자가 내 앱 이름으로 악성 업데이트를 밀어 넣을 수 있습니
+
+---
+
+keystore 안의 인증서, 개인키, 공개키
+
+---
+
+hash function
+
+길이에 상관없이 데이터를 받아 고정 길이 값 하나로 바꾸는 함수
+그 출력을 hash value
+
+파일의 지문
+
+---
+
+Get-FileHash .\MyGame.apk -Algorithm SHA256
+
+---
+
+SHA-256 hash 값
+
+
+hello
+2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+
+hellp
+fdd7585e08c4e2afd71dcabdb4636c89d557a3f42db9e2040c8bbd1708aa4ce7
+
+hello × 200,000
+faae220c2b58c3a1780d7b850159c80d0c5823f9dc9289c3d2a6f0873b274fbf
+
+---
+
+보안용 hash function이 갖춰야 할 네 성질
+
+deterministic(결정적)
+같은 입력이면 언제 어디서 계산해도 같은 hash 값
+
+avalanche effect(눈사태 효과)
+1비트만 달라도 hash 값이 전혀 달라짐
+hello와 hellp의 값이 전혀 닮지 않음
+작은 변조가 눈에 띄지 않음
+
+---
+
+preimage resistance(역상 저항)
+
+hash 값만 보고 그 값을 내는 입력을 찾을 수 없음
+64자리로 1MB를 되살릴 수 없음
+
+---
+
+collision resistance(충돌 저항)
+
+hash 값이 같은 서로 다른 두 입력을 찾을 수 없음
+
+입력은 무한히 많고 출력은 2²⁵⁶가지뿐이라서, 
+값이 겹치는 입력 쌍(collision)은 수학적으로 반드시 있습니다. 
+이 성질은 "없다"가 아니라 "찾을 수 없다"
+
+---
+
+2017년에 SHA-1에서 실제로 collision 한 쌍이 만들어졌고
+그래서 SHA-1은 서명용에서 물러났습니다.
+
+---
+
+hash 다른 이름
+
+인증서 지문, fingerprint
+digest, 
+checksum, 파일의 hash 값
+
+---
+
+받은 파일의 hash 값이 원래 hash 값과 같으면, 파일은 바뀌지 않은 것입니다
+integrity 확인
+
+비교 기준인 원래 hash 값이 공격자 손을 타지 않고 도착해야 합니다
+
+---
+
+private key
+만드는 쪽
+
+public key
+확인하는 쪽
+
+개인키에서 공개키는 계산할 수 있지만
+공개키에서 개인키는 계산할 수 없습니다
+
+RSA의 경우, 아주 큰 수를 소인수분해하기 어렵다는 사실에 기댑니다
+
+---
+
+openssl pkey -in private.pem -pubout -out public.pem
+개인키에서 공개키를 뽑는 명령
+
+---
+
+서명(signature) = hash 값 + 개인키
+
+signing(서명하기): APK → hash function → hash 값 → 개인키로 처리 → 서명
+verification(검증): 받은 APK의 hash 값을 다시 계산하고, 서명과 공개키로 맞는지 확인합니다.
+
+---
+
+공격자가 바꾼 파일에 자기 개인키로 서명
+Verification failure
+
+파일 1글자 바꿈 + 원래 서명, authenticity
+Verification failure, integrity(무결성)
+
+---
+
+서명은 "이 공개키의 주인이 만들었다"까지만 알려 줍니다. 
+그 공개키가 누구 것인지는 공개키만 봐서는 알 수 없습니다
+
+---
+
+인증서 = 공개키 + subject(주인 정보) + 유효기간 + issuer(발급자)
+그리고 이 묶음 전체에 대한 issuer의 서명
+
+self-signed certificate
+issuer와 subject가 같은 인증서
+자기 개인키로 자기 인증서에 서명
+
+---
+
+subject=CN=Demo Dev, O=HomeStudy
+issuer=CN=Demo Dev, O=HomeStudy
+notAfter=Nov 25 11:33:56 2051 GMT
+
+openssl x509 -in cert.pem -noout -subject -issuer -dates
+
+---
+
+self-signed 인증서가 증명하는 것은 "이 개인키를 가진 사람이 이 이름을 적었다"까지
+
+그 이름이 진짜인지는 증명하지 못합니다.
+누구나 CN=Google이라고 적을 수 있습니다.
+
+---
+
+CA(Certificate Authority, 인증기관)
+
+믿을 만한 제3자가 대신 인증서에 서명해 줍니다
+그 issuer가 CA
+
+---
+
+certificate chain
+
+사이트 인증서는 CA가 서명했고
+그 CA의 인증서는 또 위의 CA가 서명합니다
+
+이 줄은 root 인증서에서 끝납니다
+
+---
+
+OS나 browser의 trust store에 미리 들어 있습니다
+root 인증서는 self-signed
+
+---
+
+Windows trust store에는 root 인증서가 61개
+ISRG Root X1, DigiCert Global Root G2 등
+모두 subject와 issuer가 같았습니다
+
+Get-ChildItem Cert:\LocalMachine\Root
+
+---
+
+TOFU(Trust On First Use)
+
+CA 서명은 요구하지 않습니다
+
+"이 개발자의 실명이 무엇인가?"가 아니라 
+"1.1을 만든 사람이 1.0을 만든 사람과 같은가?"를 묻습니다
+
+다른 인증서로 서명한 새 버전은 업데이트가 되지 않습니다
+
+---
+
+PKCS #12(Public-Key Cryptography Standards #12)
+
+---
+
+app signing key
+Google Play가 보관합니다
+
+upload key
+개발자가 AAB에 서명해 Play Console에 올릴 때 씁니다
+
+---
+
+subject=CN=Demo Dev, O=HomeStudy
+issuer=CN=Demo Dev, O=HomeStudy
+notAfter=Nov 25 11:33:56 2051 GMT
+
+CN = Common Name. 주인의 대표 이름. 웹사이트 인증서에는 도메인 이름이 들어간다
+O  = Organization. 소속 조직
+notAfter = 유효기간이 끝나는 시각
+
+DN(Distinguished Name)
+
+---
+
+openssl x509 -in cert.pem -noout -subject -issuer -dates
+
+x509     : X.509 형식 인증서
+-in      : 읽을 인증서 파일
+-noout   : 인증서 원문은 다시 출력하지 않음
+
+---
+
+유효기간 시작(notBefore)과 끝(notAfter)
+
+---
+
+Get-ChildItem Cert:\LocalMachine\Root
+
+Get-ChildItem     : 어떤 위치 안의 항목을 나열하는 cmdlet(PowerShell 명령 단위). 
+폴더에 쓰면 dir, ls와 같다
+
+Cert:             : Windows 인증서 저장소를 폴더처럼 보여 주는 PowerShell 가상 drive
+
+LocalMachine\Root : 이 PC 전체(LocalMachine)가 믿는 root 인증서 목록, trust store
+
+---
+
+openssl pkeyutl -verifyrecover -pubin -inkey public.pem -in app.sig -pkeyopt rsa_padding_mode:none -hexdump
+
+verifyrecover : 서명에 공개키 계산을 적용해 안에 든 값을 되살림
+pubin         : -inkey 파일이 공개키라는 표시
+inkey         : 쓸 키 파일
+hexdump       : 바이트를 16진수로 출력
+
+---
+
+공개키로 알 수 있는 것
+이 서명이 이 공개키의 짝 개인키로 만들어졌는가
+
+---
+
+공개키로 알 수 없는 것
+원본 파일 내용
+서명한 사람의 실명, 공개키에는 이름이 없다. 이름은 인증서가 맡는다
+
+---
+
+apksigner sign --ks demo.keystore --ks-pass pass:storepass123 --ks-key-alias upload --min-sdk-version 21 --out signed.apk unsigned.apk
+
+# apksigner         : Android SDK(Software Development Kit) build-tools의 APK 서명·검증 도구
+
+# --ks              : 개인키를 꺼낼 keystore 파일
+# --ks-pass         : keystore password. pass: 뒤에 직접 적는 방식은 실습용
+# --ks-key-alias    : keystore 안에서 쓸 alias(항목 이름)
+
+# --min-sdk-version : 지원할 가장 낮은 Android API level. 21처럼 낮으면 옛 v1 방식 서명도 함께 넣는다
+
+---
+
+AndroidManifest.xml
+classes.dex
+META-INF/MANIFEST.MF
+META-INF/UPLOAD.SF
+META-INF/UPLOAD.RSA
+
+# MANIFEST.MF : 파일마다 SHA-256 hash 값을 적은 목록
+# UPLOAD.SF   : SF = Signature File. MANIFEST.MF 내용의 hash 값 목록이고, 서명 대상은 이 파일
+
+# UPLOAD.RSA  : 서명 + 인증서. UPLOAD는 alias를 대문자로 바꾼 것, .RSA는 키 알고리즘
+
+# 이 세 파일이 v1 방식. JAR 서명 방식을 빌려 쓴다
+
+---
+
+UPLOAD.RSA를 열면 인증서가 들어 있습니다
+
+openssl pkcs7 -inform DER -in UPLOAD.RSA -print_certs -noout
+
+# -inform DER  : 입력이 텍스트(PEM)가 아니라 바이너리 DER(Distinguished Encoding Rules) 형식
+
+---
+
+signed with a certificate
+
+keystore의 개인키로 APK에 서명하고, 
+짝 공개키가 든 인증서를 APK 안에 함께 넣는다
+
+---
+
+암호학(cryptography)                                    
+├─ symmetric cryptography(대칭 암호): 키 하나           
+├─ asymmetric cryptography(비대칭 암호): 키 쌍 = public-key cryptography(공개키 암호)
+└─ hash function(해시 함수): 키 없음
+
+          ▼ 갈래가 제공하는 기능
+
+primitive(암호 기본 기능): 암호화 · 서명 · hash · 키 교환
+
+          ▼ 그 기능을 실제로 계산하는 방법
+
+알고리즘(algorithm): AES(대칭 암호화) · RSA(암호화 + 서명) · ECDSA(서명) · SHA-256(hash)
+
+          ▼ 바이트 형식과 담는 방법을 정한 문서
+
+PKCS #1(RSA 서명과 padding) · PKCS #12(keystore 형식) · X.509(인증서 형식) · 180-4(SHA-256)
+
+          ▼ 이것들로 "이 공개키는 누구 것인가"를 관리하는 체계
+
+PKI(Public Key Infrastructure): 인증서 · CA · trust store
+
+          ▼ 사용처와 도구
+
+TLS(Transport Layer Security), HTTPS(HyperText Transfer Protocol Secure)
+APK Signature Scheme · OpenSSL · keytool · apksigner
+
+---
+
+인증서 위치
+
+APK 안
+(v1은 META-INF/<ALIAS>.RSA, 
+v2·v3는 APK Signing Block), 
+
+설치 후에는 시스템 기록
+
+---
+
+function generateKeyPair(bits: 2048): { privateKey; publicKey };
+function derivePublicKey(privateKey): PublicKey;
+function applyPrivate(privateKey, x: bigint): bigint;
+
+function sha256(data: Bytes): Hash
+
+---
+
+function sign(privateKey, data: Bytes): Signature
+
+function verify(publicKey, data: Bytes, signature): boolean;
+
+function encrypt(publicKey, message: Bytes): Ciphertext
+
+function decrypt(privateKey, ciphertext: Ciphertext): Bytes
+
+---
+
+const { privateKey, publicKey } = generateKeyPair(2048);
+const sig = sign(privateKey, apk);
+
+verify(publicKey, apk, sig);
+verify(publicKey, tamperedApk, sig);
+verify(publicKey, evilApk, sign(attackerPrivateKey, evilApk));
+applyPublic(publicKey, sig);
+
+
+---
+
+const box = encrypt(publicKey, secret);
+decrypt(privateKey, box);
+
+---
+
+signature
+
+파일에 붙여 보내는 작은 값
+
+이 파일은 개인키 주인이 만들었고
+그 뒤로 바뀌지 않았다.
+
+---
+
+private key
+서명을 만들 때
+
+public key
+서명을 확인할 때
+
+---
+
+서명 ──▶ [공개키] ──▶ hash 값 A
+파일 ──────────────▶ hash 값 B
+
+A와 B가 같으면 통과
+
+---
+
+파일이 바뀌었다            → B가 달라진다             → 불일치
+남이 자기 개인키로 서명했다  → 내 공개키로 풀면 A가 엉뚱하다 → 불일치
+
+---
+
+[인증서]
+  subject    Demo Dev
+  공개키      00:b5:85:09:…
+  유효기간    2026 ~ 2051
+  issuer     Demo Dev
+  ──────────────────────
+  서명       (위 네 줄에 대한 서명)
+
+위 네 줄은 그냥 글자입니다
+맨 아래 서명 때문에 위 내용을 한 글자도 고칠 수 없습니다
+
+---
+
+issuer(발급자) 칸은 "어느 견본으로 대조할지" 가리키는 글씨일 뿐
+
+은행 창구는 "발급: ○○주민센터"라는 글씨를 믿지 않습니다.
+은행이 원래 가지고 있던 주민센터 직인 견본을 꺼내, 찍힌 직인과 대조합니다.
+모양이 맞지 않으니 거절합니다
+
+---
+
+verify(publicKey, apk, signature) => true / false
+
+APK와 서명(signature)은 함께 도착
+
+인증서(certificate) 안에 public key
+
+---
+
+sha256(apk) => hash 값
+
+sha256(apk + "내비밀123") => hash 값
+
+sign(개인키, apk) => 서명
+
+verify(공개키, apk, 서명) => true / false
+
+---
+
+서명(signature)은 파일에 따로 붙는 256바이트짜리 숫자입니다. 파일 내용은 바뀌지 않습니다
+
+sign(개인키, 파일) => 서명
+
+개인키가 없으면, 이 파일에 맞는 그 숫자를 계산해 낼 수 없습니다.
+
+공개키가 있으면, 이 숫자가 "이 파일 + 짝 개인키"로 계산된 것이 맞는지 확인할 수 있습니다.
+verify(공개키, 파일, 서명) => true / false
+
+---
+
+받은 서명 == sign(개발자 개인키, 받은 파일) 의 결과
+
+그런데 폰에는 개발자의 개인키가 없습니다
+
+이 질문을 개인키 없이, 공개키로 대신 물어 주는 함수가 따로 있습니다. 그게 verify입니다
+
+---
+
+서명 값     : 무엇인가       sign이 내놓는 256바이트 값
+서명 계산   : 어떻게 만드나  sign(개인키, 파일) => 서명 값
+서명 넣기   : 어디에 놓이나  서명 값을 APK 안 정해진 칸에 넣는 일
+verification: 무엇에 쓰나    verify(공개키, 파일, 서명 값) => true / false
+
+---
+
+sign(개인키, 파일) => 서명 값
+
+---
+
+개인키: ×3 하고 끝자리만 남긴다
+공개키: ×7 하고 끝자리만 남긴다
+
+3 × 7 = 21이고, 끝자리가 1입니다
+
+개발자 (서명 계산)      hash 값 4  →  ×3 = 12  →  서명 값 2
+
+폰 (verification)      서명 값 2  →  ×7 = 14  →  4
+                       받은 파일의 hash 값   →  4
+                       같다 → true
+
+---
+
+공격자가 자기 개인키(×9)로 서명 값을 만들면
+
+공격자               hash 값 4  →  ×9 = 36  →  서명 값 6
+폰 (개발자 공개키)   서명 값 6  →  ×7 = 42  →  2
+                     받은 파일의 hash 값 4와 다르다 → false
+
+---
+
+certificate
+
+무엇인가:     공개키와 이름 같은 정보를 담은 작은 문서
+
+어떻게 만드나: keystore를 만들 때 키 쌍과 함께 만들어진다
+
+어디에 놓이나: APK 안, 서명 값 옆
+
+무엇에 쓰나:   폰이 verify에 넣을 공개키를 여기서 꺼낸다
+               처음 설치할 때의 인증서와 같은지 비교한다
+
+---
