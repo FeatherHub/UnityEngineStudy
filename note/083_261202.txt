@@ -1,0 +1,137 @@
+deixis
+말하는 사람의 자리에 따라 가리키는 대상이 바뀌는 말
+직시
+
+나,
+너, 상대
+
+---
+
+누가 읽어도 가리키는 대상이 하나로 정해집니다
+
+fully qualified name
+
+---
+
+암호화(encryption): Bob만 읽게 하고 싶다 → Bob의 키 쌍
+  Alice:  encrypt(Bob.공개키, 편지) => 암호문
+  Bob:    decrypt(Bob.개인키, 암호문) => 편지
+
+---
+
+서명: Alice만 만들 수 있게 하고 싶다 → Alice의 키 쌍
+  Alice:  sign(Alice.개인키, 편지) => 서명 값
+  누구나: verify(Alice.공개키, 편지, 서명 값) => true / false
+
+---
+
+this가 아직 바인딩되지 않은 메서드
+
+내개인키(this)    => this.개인키
+상대공개키(this)  => other(this).공개키
+
+---
+
+deictic center(관점의 원점)
+
+---
+
+fidere
+fides = 믿음
+
+confidential
+믿는 사람에게만 털어놓은 이야기
+
+confidentiality
+믿고 맡긴 상대만 내용을 읽을 수 있다는 성질
+
+---
+
+authentēs
+
+autos    스스로, 자기 자신
+hentēs   행하는 자
+
+authentēs "자기 손으로 직접 한 자"
+authentikos "진짜의, 원본의"
+authentic
+
+주장한 바로 그 사람이 직접 만든 진짜
+
+authentication
+그것을 확인하는 일
+
+---
+
+confident      Alice가 믿는다 (자기 자신이나 무언가를)
+confide        Alice가 Bob을 믿고 털어놓는다
+confidential   Alice가 Bob에게 믿고 털어놓은 것 → 기밀
+
+믿음의 방향만 바뀝니다
+
+---
+
+bona fide
+거래에서 "속일 뜻 없이"
+"진짜의"
+
+a bona fide expert
+진짜 전문가
+
+---
+
+fidelity(충실함)
+
+---
+
+authority
+
+augere     늘리다, 키우다
+auctor     키운 자, 시작한 자 → 저자, 창시자
+auctoritas auctor로서의 힘 → authority
+
+로마법에서는 "보증인"이라는 뜻으로도
+
+CA의 Authority도 이 보증인이라는 뜻으로 읽으면 자연스럽습니다
+
+---
+
+autograph
+자기 손으로 쓴 것, 자필 서명
+
+---
+
+tangere     닿다, 만지다
+integer     in(아님) + tag(닿다) → "아무도 손대지 않은"
+
+integrity(무결성) "아무도 손대지 않은 상태"
+
+---
+
+integer       정수
+entire        integer가 프랑스어를 거쳐 들어온 쌍둥이 → 전부의
+
+integrate     온전하게 만들다 → 통합하다
+
+---
+
+데이터: 만들어진 뒤로 아무도 손대지 않음
+
+無缺性
+결과를 강조
+
+integritas  
+원인을 강조
+
+---
+
+손댔으면 알아채게 할 뿐
+
+hash 값이 달라지거나 verification(검증)이 false로 나오면
+그 데이터는 더 이상 "손대지 않은" 상태가 아니라는 뜻
+
+---
+
+confidentiality      믿고 맡긴 쪽만 읽는다
+authentication       주장한 쪽이 스스로 만들었다
+integrity            아무도 손대지 않았다
