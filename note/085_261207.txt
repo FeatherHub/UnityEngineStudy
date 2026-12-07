@@ -1,0 +1,356 @@
+MyGame.ipa  
+└─ Payload/
+   └─ MyGame.app/                     ← 설치되는 bundle
+      ├─ MyGame                       executable
+      ├─ Info.plist                   
+      ├─ Frameworks/
+      │  └─ UnityFramework.framework/
+      │     └─ UnityFramework         Unity 엔진 + 게임 코드
+      ├─ Data/                        씬, asset 파일
+      │  └─ Raw/                      StreamingAssets 내용
+      ├─ Assets.car                   
+      ├─ _CodeSignature/              서명 자리
+      └─ embedded.mobileprovision     서명 자리
+
+---
+
+Unity IPA의 특징: 게임은 executable 밖에 있다
+
+executable MyGame
+thin launcher
+켜지면 UnityFramework를 불러와 실행을 넘깁니다
+
+---
+
+bundlePath = [bundlePath stringByAppendingString: @"/Frameworks/UnityFramework.framework"];
+
+---
+
+.app과 .framework는 파일이 아니라 폴더
+
+bundle(코드와 그 코드가 쓰는 파일을 정해진 모양으로 담은 폴더)
+
+확장자는 bundle의 종류
+  .app은 사용자가 켜는 앱
+  .framework는 다른 executable이 불러 쓰는 코드
+
+---
+
+MyGame.app/                     ← bundle 
+├─ MyGame                       ← executable 
+└─ Info.plist                   ← "executable 이름은 MyGame"
+
+UnityFramework.framework/       ← bundle 
+├─ UnityFramework               ← executable
+└─ Info.plist                   ← "executable 이름은 UnityFramework"
+
+---
+
+iOS 앱의 executable 이름을 "앱 이름에서 .app을 뺀 것"
+
+---
+
+OS
+Info.plist의 CFBundleExecutable 칸을 읽어서 executable을 찾습니다.
+
+---
+
+MyGame.ipa
+├─ Payload/
+│  └─ MyGame.app/      ← 기기에 설치되는 것
+├─ Symbols/            ← crash report를 읽을 수 있게 하는 자료
+└─ SwiftSupport/       ← 앱이 Swift library를 품을 때만 붙음
+
+---
+
+Apple Watch 앱이나 iMessage 전용 앱이면 
+  WatchKitSupport2/
+  MessagesApplicationSupport/ 
+같은 형제가 더 붙습니다
+
+App Store가 쓰는 부속이고, 기기에는 들어가지 않습니다
+
+---
+
+.app 이름은 앱마다 다르지만 Payload라는 이름은 늘 같습니다
+그래서 도구는 앱 이름을 몰라도 Payload/ 안만 보면 됩니다
+
+---
+
+UTI(Uniform Type Identifier)
+
+public.item
+├─ public.directory                (폴더)
+│  ├─ com.apple.package            Finder가 파일 하나처럼 보여 줌
+│  └─ com.apple.bundle             코드가 읽는 정해진 구조
+└─ public.executable               (실행할 수 있는 것)
+   └─ com.apple.application        켤 수 있음
+
+---
+
+com.apple.application-bundle (.app)  
+com.apple.framework (.framework)    
+
+---
+
+bundle  = 정해진 모양으로 짠 폴더
+├─ app        = bundle의 한 종류. 사용자가 켜는 프로그램
+└─ framework  = bundle의 한 종류. 다른 프로그램이 불러 쓰는 코드
+
+---
+
+package = 종류가 아니라 보이는 방식
+          Mac의 파일 탐색기(Finder)가 폴더를 파일 하나처럼 보여 주면 package
+          .app        → 아이콘 하나로 보임 (package)
+          .framework  → 그냥 폴더로 열림 (package 아님)
+
+---
+
+보통 개발 용어 (Spring, Next.js)
+  library   : 내 코드가 부른다
+  framework : framework가 내 코드를 부른다
+
+Apple 용어 (.framework)
+  library   : 코드 파일 하나        .a (static), .dylib (dynamic)
+  framework : library + header + 이미지 같은 자원을 담은 bundle
+
+---
+
+흐름을 쥐고 있다가 정해진 자리에서 내 코드를 부릅니다
+inversion of control
+
+---
+
+static library(build 때 앱 안에 합쳐지는 library)
+dynamic library(실행 중에 따로 불러오는 library)는 코드 파일 하나뿐
+
+---
+
+library를 이런 것들과 함께 bundle 폴더에 넣은 것을 framework
+
+---
+
+Unix 계열 OS는 이름이 아니라 
+파일 맨 앞 몇 바이트와 실행 권한으로 실행 파일을 알아봅니다
+
+---
+
+Unity 에는 같은 il2cpp 도구가 Windows판과 Mac판으로 두 벌
+
+Windows판  Editor\Data\il2cpp\build\deploy\il2cpp.exe            4D 5A 90 00  ("MZ")
+Mac판      ...\iOSSupport\il2cpp\build\deploy_arm64\il2cpp       CF FA ED FE
+
+파일 첫 4바이트 CF FA ED FE를 보고 Mach-O라고 알아봅니다
+
+---
+
+Mach는 1985년쯤 Carnegie Mellon 대학에서 만든 OS kernel(운영체제의 핵심부)
+
+Tevanian, Dario Giuse, Rick Rashid
+
+---
+
+Mach-O "Mach object"
+
+Mach kernel을 쓰는 OS에서 쓰는 object file
+
+a.out   : 옛 Unix의 기본 출력 파일 이름 (assembler output)
+COFF    : Common Object File Format      
+ELF     : Executable and Linkable Format (Linux, Android)
+Mach-O  : Mach Object                    (macOS, iOS)
+
+---
+
+좁은 뜻  object file    : compile만 하고 link는 아직 안 한 파일 (.o). 실행할 수 없다
+넓은 뜻  object code    : compiler가 만든 기계어 코드 전반
+
+---
+
+#define MH_OBJECT   0x1   // link 전 .o
+#define MH_EXECUTE  0x2   // 실행 파일 (MyGame)
+#define MH_DYLIB    0x6   // dynamic library (UnityFramework)
+
+---
+
+Mach-O
+파일 안의 바이트를 배치하는 규칙(형식)
+안쪽 바이트 배치 규칙이 같다는 뜻
+
+---
+
+Unix (BSD) ──► NeXTSTEP ──► Mac OS X ──► iOS          이름에 뜻을 두지 않는 문화
+classic Mac OS ──► Info.plist의 CFBundlePackageType   확장자 대신 숨은 4글자 type code 'APPL'
+
+---
+
+파일 하나에는 세 부분이 있습니다
+
+파일 하나
+├─ 이름          report.txt
+├─ 내용          안에 적힌 글자들
+└─ 딸린 정보     만든 날짜, 크기, ...   ← 파일 시스템이 따로 적어 두는 칸
+
+이름 글자 안에도 없고 파일 내용 안에도 없지만
+파일에 붙어 다니는 정보
+
+---
+
+Images.xcassets/        폴더. 앱 아이콘 PNG 여러 크기 + 설정 JSON
+      │  actool (Xcode build 때)
+      ▼
+Assets.car              파일 하나. .app 바로 아래에 놓인다
+
+---
+
+asset catalog(앱 아이콘 같은 이미지를 크기별로 넣어 두는 Xcode 폴더)를 파일 하나로 compile한 것
+
+Xcode가 build할 때 actool이라는 도구로 만듭니다
+
+iOS가 여기서 앱 아이콘 같은 이미지를 꺼내 씁니다
+  App Store는 기기에 맞지 않는 크기를 빼고 보낼 수도 있습니다.
+
+---
+
+xcassets
+Assets.car
+
+Image Set        일반 이미지. 1x/2x/3x 해상도별, 다크 모드별 변형
+App Icon         앱 아이콘 (크기별)
+Color Set        이름 붙인 색. 예: "BrandRed" → 라이트/다크 모드별 RGB
+Data Set         아무 파일. 기기 종류나 메모리 크기별로 다른 파일을 고를 수 있음
+Symbol Image     직접 만든 아이콘 기호 (SF Symbols 형식)
+Sprite Atlas     SpriteKit 2D 게임용 이미지 묶음
+Texture Set      Metal(GPU)용 texture
+AR Resources     AR이 카메라로 알아볼 기준 이미지나 물체
+
+---
+
+기능들의 공통점은 
+기기에 맞는 변형을 하나만 골라 쓸 수 있게 해 준다는 것
+
+App Store는 iPhone마다 필요 없는 해상도를 빼고 보내는데
+이것을 app thinning이라고 합니다
+
+---
+
+MyGame.ipa                                    
+│
+├─ Payload/                                   
+├─ Symbols/                                   [App Store export] crash report 해석용
+├─ SwiftSupport/                              [앱이 Swift library를 품을 때]
+├─ WatchKitSupport2/                          [Apple Watch 앱이 있을 때]
+├─ MessagesApplicationSupport/                [iMessage 전용 앱일 때]
+
+---
+
+MyGame.ipa                                   
+│
+├─ Payload/                                   
+   └─ MyGame.app/                             app bundle
+      ├─ MyGame                               executable
+      ├─ Info.plist                          
+      ├─ Frameworks/
+      │  ├─ UnityFramework.framework/
+      │  │  ├─ UnityFramework                 엔진 + 게임 코드 (dynamic library)
+      │  │  ├─ Info.plist                     
+      │  │  ├─ PrivacyInfo.xcprivacy          개인정보 사용 신고서
+      │  │  └─ _CodeSignature/                framework 자신의 서명
+      │  └─ (다른 SDK의 .framework)           [SDK가 dynamic framework일 때]
+      ├─ Data/                                Unity asset
+      │  ├─ (씬·asset 직렬화 파일들)
+      │  ├─ …/Metadata/global-metadata.dat    C# 코드의 이름표. IL2CPP가 읽는다
+      │  └─ Raw/                              StreamingAssets
+      ├─ PlugIns/
+      │  └─ *.appex                           [앱 확장이 있을 때] 예: 알림 확장
+      ├─ Assets.car                           
+      ├─ LaunchScreen                        
+      ├─ _CodeSignature/                      앱 서명
+      └─ embedded.mobileprovision             실행 허가서
+
+---
+
+               기본값                              다른 선택
+Data/           MyGame.app/Data/                     UnityFramework.framework/Data/
+                                                     (Unity as a Library 방식)
+
+PrivacyInfo     UnityFramework.framework/            MyGame.app/PrivacyInfo.xcprivacy
+                (Unity가 합친 신고서)                (앱 자신의 신고서 자리)
+
+
+---
+
+Data 폴더의 target을 UnityFramework로 바꾸고
+
+[ufw setDataBundleId: "com.unity3d.framework"];
+// UnityFramework.h에 선언된 메서드. Unity runtime이 Data 폴더를 찾을 bundle을 바꾼다
+// "com.unity3d.framework" : UnityFramework의 bundle ID. Data를 framework 안에서 찾으라는 뜻
+
+---
+
+PrivacyInfo.xcprivacy
+
+bundle마다 자기 신고서를 가지는 것
+앱과 framework가 각자 하나씩
+
+MyGame.app/PrivacyInfo.xcprivacy
+UnityFramework.framework/PrivacyInfo.xcprivacy
+
+Unity는 runtime, plug-in, package, 프로젝트의 내용을 신고서 하나로 합쳐 UnityFramework 쪽에 둡니다
+
+---
+
+target은 Xcode project 안에
+bundle ID는 앱 안의 Info.plist에
+App ID는 Apple 서버에
+
+---
+
+bundle ID
+
+Android의 package name에 해당
+
+---
+
+Xcode project                           결과물                       bundle ID
+├─ target Unity-iPhone      ──build──►   MyGame.app                  com.mycompany.mygame
+├─ target UnityFramework    ──build──►   UnityFramework.framework    com.unity3d.framework
+├─ target GameAssembly      ──build──►   libGameAssembly.a           (UnityFramework 안에 합쳐짐)
+└─ target Unity-iPhone Tests ─build──►   .xctest                     (테스트용, IPA에 안 들어감)
+
+Apple 개발자 계정 (Apple 서버)
+└─ App ID = Team ID + "." + bundle ID     예: ABCDE12345.com.mycompany.mygame
+
+---
+
+productType = "com.apple.product-type.framework";       // project.pbxproj
+PRODUCT_BUNDLE_IDENTIFIER = com.unity3d.framework;  
+
+PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.mycompany.mygame");  // 앱의 bundle ID
+PlayerSettings.iOS.appleDeveloperTeamID                 // App ID 앞부분인 Team ID
+
+---
+
+App ID는 그 bundle ID를 Apple에 등록한 것
+
+App ID에 넣는 값이 Xcode target의 bundle ID와 맞아야 한다
+
+---
+
+bundle ID는 bundle 안의 Info.plist에 적힙니다
+
+---
+
+Xcode의 전신인 Project Builder
+NeXTSTEP의 개발 도구
+
+---
+
+target          ──build──►   product
+UnityFramework               UnityFramework.framework
+
+---
+
+product: target이 build해서 내놓는 결과물
+A target specifies a product to build
+
+productType = "com.apple.product-type.framework";
