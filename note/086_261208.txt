@@ -1,0 +1,411 @@
+V01_Baseline.apk                   
+├─ AndroidManifest.xml             앱 신분증
+├─ classes.dex                     Java 쪽 코드
+├─ resources.arsc                  res/의 목차 (이름 → 파일)
+├─ res/                            icon, layout 같은 Android resource
+├─ lib/
+│   └─ arm64-v8a/       6개        
+├─ assets/
+│   ├─ toy.txt                     StreamingAssets
+│   ├─ dexopt/                     실행을 빠르게 하는 힌트 파일
+│   └─ bin/Data/        8개        Unity Data 폴더 (scene, asset, metadata)
+└─ META-INF/           35개        library 버전 표시 (서명 파일 아님)
+
+---
+
+APK
+├─ AndroidManifest.xml     
+├─ classes.dex             Java 다리 (Unity의 Activity 등)
+├─ resources.arsc + res/   icon
+├─ lib/<ABI>/
+│   ├─ libmain.so          시동
+│   └─ libunity.so         엔진
+├─ assets/bin/Data/        게임 데이터
+└─ (APK Signing Block)     서명
+
+---
+
+V03_Aab.aab                        
+├─ BundleConfig.pb                 어떻게 쪼갤지 적은 설정
+├─ BUNDLE-METADATA/                build 도구가 남긴 메모 (D8 정보, baseline.prof ...)
+├─ META-INF/            3개        서명 (MANIFEST.MF, ANDROIDD.SF, ANDROIDD.RSA)
+└─ base/                           module 하나 = 앱 본체
+    ├─ manifest/AndroidManifest.xml
+    ├─ dex/classes.dex
+    ├─ resources.pb                ← APK의 resources.arsc
+    ├─ res/            
+    ├─ lib/arm64-v8a/   
+    ├─ assets/                     (toy.txt, bin/Data/)
+    ├─ root/                       ← APK 맨 위에 그대로 놓일 것 (kotlin/, META-INF/*.version ...)
+    └─ assets.pb, native.pb        assets/와 lib/를 기기 조건별로 나누는 표
+
+---
+
+Java의 JAR 형식
+META-INF/
+
+서명 파일, library 버전 표시
+
+---
+
+.pb
+protobuf
+Google의 binary 데이터 형식으로 저장한 파일
+
+---
+
+APK
+
+├─ lib/<ABI>/
+    ├─ libmain.so          시동
+    └─ libunity.so         엔진
+
+native library
+CPU가 바로 실행하는 기계어 파일
+
+---
+
+형식은 ELF(Executable and Linkable Format)
+
+7F 45 4C 46   = "\x 7F E L F"   ← ELF 표시
+02            = 64-bit
+B7 (offset 18)= AArch64 CPU용
+
+---
+
+어떻게 만드나. C/C++ 코드를 compile해서
+
+미리 만들어 둔 것   libunity.so, libmain.so   Unity 설치 폴더에 이미 있음
+
+build 때 만드는 것  libil2cpp.so              내 C# 코드에서 만들어짐 
+                    libgame.so 등             Gradle이 C++ 소스를 compile
+
+---
+
+System.loadLibrary("main");
+// "main" → lib + main + .so → libmain.so 를 찾아 메모리에 올린다
+
+---
+
+dlopen("/폴더/libunity.so")        => handle    (파일을 메모리에 올림)
+dlsym(handle, "JNI_OnLoad")        => 함수 주소 (이름으로 함수를 찾음)
+
+---
+
+JNI(Java Native Interface)
+
+Java와 .so가 서로 부르는 규약
+
+이 Java method의 몸체는 이 기계어 함수다
+
+---
+
+● lib/<ABI>/   
+│  ● libmain.so
+│  ● libunity.so
+│  ● libc++_shared.so          C++ 표준 library
+│  ○ libil2cpp.so              IL2CPP일 때
+│  ○ libmonobdwgc-2.0.so 등    Mono일 때
+│  ○ libgame.so                Application Entry = GameActivity일 때 (기본값)
+│  ○ lib_burst_generated.so    Burst 코드가 있을 때
+
+---
+
+폰 (CPU = ARM64)
+└─ 앱 process 하나                      
+    ├─ ART(Android Runtime)             
+    │    └─ classes.dex                 Java/Kotlin 코드
+    │
+    └─ native library (.so)             CPU가 바로 실행
+         libmain.so, libunity.so, libil2cpp.so
+
+    둘 사이 = JNI(Java Native Interface)
+
+---
+
+.class  →(D8)→  classes.dex
+JVM bytecode    DEX bytecode
+
+ART가 읽는 bytecode 형식
+Dalvik은 ART 이전의 Android runtime
+
+---
+
+ART
+
+interpreter
+JIT
+AOT 
+  dex2oat 도구가 method를 미리 기계어로 바꿔 .odex 파일로
+  폰이 쉬면서 충전 중일 때
+
+---
+
+.oat 파일
+the AOT binary for the .dex file
+
+---
+
+설치          Play Store가 profile을 같이 주면 그 method만 AOT
+처음 몇 번    나머지는 interpreter로 실행, 자주 도는 것은 JIT. 쓴 method를 profile에 기록
+쉬면서 충전   모인 profile로 다시 AOT compile
+다음 실행     미리 만든 기계어를 씀
+
+---
+
+앱이 profile을 직접 실어 보낼 수도 있어요. 
+이것을 Baseline Profile이라고 해요
+
+---
+
+type descriptor 규칙
+
+Lcom/toy/Greeter;      = class com.toy.Greeter
+
+---
+
+Lcom/toy/Greeter;.greet:(Ljava/lang/String;)Ljava/lang/String;
+
+= com.toy.Greeter 의 greet 메서드, String 하나를 받아 String을 돌려준다
+
+---
+
+I = int, Z = boolean, V = void(반환 없음)
+
+---
+
+Kotlin은 JetBrains가 만든 언어
+
+2019년에 Google이 Android 개발의 기본 언어로 Kotlin을 우선한다고 밝혔고
+Android 공식 문서와 새 library도 대부분 Kotlin 기준
+
+Android 쪽 대세는 이제 Kotlin
+서버 쪽은 여전히 Java가 많아요
+
+---
+
+.kt   → (kotlinc) →  .class (JVM bytecode)  → (D8) →  classes.dex
+.java → (javac)   →  .class (JVM bytecode)  → (D8) →  classes.dex
+
+서로의 class를 그대로 불러 쓸 수 있어요
+
+---
+
+runtime
+
+작은 것은 시작·끝 처리와 기본 함수만 맡고
+큰 것은 메모리 자동 회수와 코드 실행까지
+
+---
+
+게임 C# 코드 (기계어)     Unity 엔진           Unity Java 코드 (DEX)
+IL2CPP runtime           (libunity.so)         ART
+
+─────────────────── C runtime  ───────────────────
+               Linux kernel / CPU
+
+---
+
+Android의 C runtime은 Bionic
+
+malloc, free, memcpy, snprintf     
+__cxa_atexit, __cxa_finalize       끝날 때 정리할 일을 등록하고 실행
+__stack_chk_fail                   stack이 망가진 걸 발견했을 때 불리는 함수
+dlopen, dlsym, dlclose, dlerror    다른 .so 열기
+
+// 모두 @LIBC 표시가 붙어 있다. Bionic에서 온다
+
+---
+
+C runtime
+├─ C standard library      
+├─ C 표준 밖의 함수         POSIX 표준 함수                pthread_create, socket, open
+│                           Android 전용 함수              __system_property_get
+
+└─ 시작·끝 코드 (crt 파일)   link할 때 프로그램 파일에 들어가는 코드   _start, __on_dlclose
+
+
+---
+
+Linux에서 가장 흔한 C library는 glibc(GNU C Library)
+
+Android는 그것 대신 Bionic
+  메모리와 CPU가 작은 기기에 맞춰 설계
+
+glibc는 L GPL(GNU Lesser General Public License)이라는 copyleft license
+
+---
+
+bionic
+bio- + electronic
+전자·기계 부품으로 강화된 생물
+
+android
+사람처럼 생기고 움직이도록 만든 robot
+
+---
+
+[Java · main thread]
+Android가 UnityPlayerGameActivity 를 만든다
+│
+├─ (A) class가 처음 쓰일 때 static { System.loadLibrary("game"); }
+│        └→ libgame.so 가 올라온다
+│
+└─ onCreate 안에서 onCreateSurfaceView → new UnityPlayerForGameActivity(…)
+      └─ 이때 UnityPlayer class의 한 method가 (B), (C)를 차례로 부른다
+           ├─ (B) System.loadLibrary("main")
+           │        └→ [C++] libmain.so 의 JNI_OnLoad: NativeLoader 에 load/unload 등록
+           │        ← 돌아옴
+           └─ (C) NativeLoader.load(폴더)
+                    └→ [C++] libmain.so 의 load()
+                          ├ dlopen libunity.so  → libunity 의 JNI_OnLoad
+                          └ dlopen libil2cpp.so → libil2cpp 의 JNI_OnLoad
+                    ← 돌아옴
+
+---
+
+[C++ · game thread]  GameActivity의 native thread
+
+(D) libgame.so 의 android_main
+      ├ dlopen("libunity.so")       이미 올라와 있으면 그것을 받는다
+      ├ dlsym("UnityInitialize")
+      ├ UnityInitialize(…)          엔진 초기화
+      └ libgame 의 MainLoop 가 Loop() 를 계속 돈다
+
+(E) 엔진이 게임 코드를 부를 때: libunity.so → libil2cpp.so 의 il2cpp_* 함수
+
+---
+
+libgame.so  ──(UnityInitialize, function pointer 표)──▶  libunity.so  ──(il2cpp_* 함수)──▶  libil2cpp.so
+            
+libgame.so 안에 il2cpp라는 글자가 없어요
+둘 사이에는 libunity.so가 있어요
+
+---
+
+시작과 끝 함수: libgame.so는 dlsym으로 UnityInitialize, UnityShutdown을 찾아 불러요
+(UGAApplication.cpp, UGAApplication.h).
+
+---
+
+GAToUnityCallbacks
+UnityToGACallbacks
+
+---
+
+libgame.so    Gradle이 unityLibrary/src/main/cpp/GameActivity/ 의 C++를 compile
+libil2cpp.so  Gradle의 buildIl2Cpp task가 C#에서 나온 C++를 compile
+
+---
+
+[Java][MainThread]  
+───┬── ───┬─────
+   │      └ 어느 thread에서 (실행 흐름)
+   └ 그 순간 어느 언어의 코드가 돌고 있나
+
+Linux kernel이 CPU 시간을 나눠 주며 돌리는 실행 흐름 하나
+언어와 상관없어요
+
+그 thread가 지금 실행 중인 코드가 
+Java(DEX, ART가 실행)인지
+C++(.so, CPU가 바로 실행)인지
+
+---
+
+main thread 하나가 Java 코드를 돌다가
+native 함수를 불러서 C++ 코드로 들어갔다
+
+같은 thread가 다른 언어의 코드로 넘어간 거
+
+---
+
+When an application is launched, 
+the system creates a thread of execution for the application, called the main thread
+the main thread is sometimes called the UI thread
+
+All threads are Linux threads, scheduled by the kernel
+
+---
+
+Java 코드가 native method를 부르면
+같은 thread가 .so의 기계어로 들어가요
+
+그 thread의 호출 목록(call stack)에 Java 함수 위로 native 함수가 쌓여요
+
+---
+
+game thread는 main thread와 다른, 두 번째 thread
+
+libgame.so가 pthread_create
+
+[C++][GameThread] libgame.so android_main is called
+
+---
+
+Android가 말하는 main thread: 앱이 시작될 때 system이 만드는 thread
+Unity가 말하는 main thread: 엔진의 loop가 도는 thread
+
+---
+
+시작할 때 (한 번)
+  Java ──▶ libmain.so ──dlopen──▶ libunity.so, libil2cpp.so     열기
+  libgame.so ──UnityInitialize──▶ libunity.so                   엔진 초기화
+
+매 frame (game thread)
+  libgame.so   while (1)
+     └─ LoopRuntime() ──▶ libunity.so                            엔진의 한 frame (이름으로 보아)
+                             └─ C# 함수 호출 ──▶ libil2cpp.so     Update 등 우리 코드
+
+---
+
+libmain.so	시작할 때 libunity.so, libil2cpp.so를 열어 준다
+
+libgame.so	game thread에서 loop 자체(while (1))를 돌며, frame마다 엔진을 부른다
+
+libunity.so	엔진. frame마다 하는 일을 맡는다
+
+---
+
+.so	           여는 쪽	          초기화하는 쪽
+libgame.so	   Java 
+libmain.so	   Java 
+
+libunity.so	   libmain.so       	libgame.so  (UnityInitialize)
+libil2cpp.so	 libmain.so	        libunity.so (il2cpp_init)
+
+---
+
+Linux dlopen
+
+If the same shared object is opened again with dlopen
+the same object handle is returned
+
+---
+
+android_main is called (must be called only after creation of UnityPlayerForGameActivity)
+
+UNITY_FATAL_ERROR("UnityPlayerForGameActivity java object should be initialized before android_main call.")
+
+---
+
+UnityPlayerForGameActivity
+Java class
+classes.dex
+
+이 class가 가진 native method 하나의 몸체가 libgame.so에 있어
+
+---
+
+unity-classes.jar (Unity가 미리 만든 Java 코드)
+   └ com/unity3d/player/UnityPlayerForGameActivity.class
+        │ build 때 D8
+        ▼
+classes.dex
+   └ Lcom/unity3d/player/UnityPlayerForGameActivity;      ← V01 APK에서 확인
+
+---
+
+UnityPlayerForGameActivity  (Java class, classes.dex)
+  ├ nativeUnityPlayerForGameActivityInitialized(int) ── 몸체 ──▶ libgame.so
+  ├ nativeOrientationChanged(int, int)               ── 몸체 ──▶ libunity.so 
+  └ nativeUnityPlayerSetRunning(boolean)             ── 몸체 ──▶ libunity.so 
