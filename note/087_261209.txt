@@ -1,0 +1,395 @@
+C# 게임 코드는 IL2CPP가 C++로 바꿔 compile한 뒤
+UnityFramework에
+
+우리의 NativeCallProxy.mm도 UnityFramework target에서 compile
+
+---
+
+UnityFramework (machine code 파일 하나)
+├─ C#에서 온 함수들       예: Cube.ChangeColor
+└─ native 함수들          예: showHostMainWindow
+
+---
+
+상대 함수를 무슨 이름으로 찾느냐
+
+---
+
+compile된 함수도 이름을 가지는데, 이 이름을 symbol이라고
+
+build의 link 단계(compile 결과들을 하나로 잇는 단계)는 
+
+symbol을 보고 "이 호출은 저 함수"라고 이어 줍니다
+
+---
+
+그런데 C++과 Objective-C++은 compile할 때 함수 이름을 바꿔서 적습니다.
+name mangling
+
+C는 이름을 그대로 둡니다. 
+그래서 양쪽이 만나는 함수는 C 함수 모양으로 만들기로 약속
+
+---
+
+extern "C" { 
+  void showHostMainWindow(const char* color) { ... } 
+}
+
+// extern "C" : 이 함수의 이름을 C 방식 그대로 두라는 표시
+
+---
+
+native → C#
+
+나중에 불러 달라고 미리 건네 두는 함수
+
+C#이 먼저 자기 함수의 주소를 native에게 건네 두고
+native는 필요할 때 그 주소로 부릅니다.
+
+delegate void MyFuncType();
+
+[AOT.MonoPInvokeCallback(typeof(MyFuncType))] 
+static void MyFunction() { 
+}
+
+[DllImport("__Internal")] 
+static extern void RegisterCallback(MyFuncType func);
+
+---
+
+C# → C++ : 몸체가 C++인 C# 함수
+
+transform.Rotate(0f, degreesPerSecond * Time.deltaTime, 0f);
+
+Time.deltaTime은 C#에는 이름만 있고, 
+값을 주는 몸체는 libunity.so의 C++에
+
+internal call
+
+libunity.so 안에 
+UnityEngine.Time::get_deltaTime
+
+---
+
+Java → C++ : 몸체가 C++인 Java 함수
+
+private static native void nativeUnitySendMessage(String, String, byte[]);   
+
+---
+
+C++가 Java나 C#을 부를 때는 이름으로 찾아요
+
+C++ → Java :  FindClass("com/toy/ToyBridge") → GetStaticMethodID("hello") → 부르기     (JNI 함수)
+C++ → C#   :  GameObject "ToyCube"에서 method "OnHello"를 찾아 → 부르기                (IL2CPP runtime 함수)
+
+---
+
+C# → Java
+
+new AndroidJavaClass("com.toy.ToyBridge")
+  .CallStatic<string>("hello")
+
+1. C#    CallStatic("hello")            // internal call로 C++에 들어감
+2. C++   ToyBridge.hello 를 이름으로 찾음  
+3. Java  hello() 실행 → "hello from Java"를 C#까지 돌려줌
+
+---
+
+Java → C#
+
+UnityPlayer.UnitySendMessage("ToyCube", "OnHello", "hi")
+
+1. Java  UnitySendMessage(…)       ③ native 함수로 C++에 들어감
+3. C++ "ToyCube"의 "OnHello"를 이름으로 찾음  
+4. C#    OnHello("hi") 실행
+
+---
+
+함수를 부르려면 그 함수의 주소가 필요하다
+주소를 얻는 방법은 "이름으로 물어보기"와 "미리 건네받기"
+
+---
+
+"부른다"의 실체는 주소로 점프하는 거
+CPU는 이름을 몰라요
+기계어가 있는 주소로 가서 실행할 뿐
+
+bl 0x4ef0 <dlopen@plt>      // "0x4ef0 주소로 가서 실행하고, 끝나면 돌아와라"
+
+---
+
+언어마다 "이름 → 주소" 목록 관리자
+
+Java   함수 목록  →  ART가 관리
+C#     함수 목록  →  IL2CPP runtime이 관리
+C/C++  함수 목록  →  .so 파일 안에 있고, dynamic linker가 읽음
+
+---
+
+다른 언어의 함수를 부르려면, 상대 쪽 목록에 있는 주소를 알아야 해요
+
+---
+
+DllImport는 C# compiler가 읽습니다
+method의 flag와 import 기록으로 바꿔 버립니다
+
+ToyAdd   flags=[Private, Static, HideBySig, PinvokeImpl]
+         import: module='__Internal' 
+         entry='toy_add' 
+         importFlags=[CallingConventionWinApi]
+         customAttributes=[]
+
+A_OnInt  flags=[Private, Static, HideBySig]
+         customAttributes=[AOT.MonoPInvokeCallbackAttribute]
+
+---
+
+PinvokeImpl             
+"몸체가 native에 있는 method"라는 flag
+P/Invoke = Platform Invoke
+
+---
+
+DllImport: "C#에서 native(C) 함수를 부르겠다"는 선언
+
+MonoPInvokeCallback: "native가 이 C# 함수를 부를 수 있게 해 달라"는 표시
+
+---
+
+C# 코드
+C와 Objective-C 코드
+
+IL2CPP를 거치면 둘 다 UnityFramework 안의 기계어 함수가 됩니다
+
+---
+
+C 함수                          void showHostMainWindow (const char* color) 
+C# method (IL2CPP를 거친 뒤)    void Cube_ChangeColor_m6108 (Cube* __this, String_t* newColor, const RuntimeMethod* method)
+
+---
+
+이름
+C 함수는 사람이 정한 이름 그대로이고, C# method는 IL2CPP가 만든 긴 이름
+
+문자열 모양:
+C는 char*이고, C#은 String_t*(runtime이 관리하는 string 객체)
+
+숨은 인자
+C# method는 __this(어느 객체의 method인지)와 method(runtime이 쓰는 정보)를 더 받습니다.
+
+---
+
+두 종류의 코드 사이에는
+상대 쪽 모양으로 바꿔서 대신 불러 주는 작은 함수가 있어야
+
+관리 코드                                 비관리 코드
+C# 코드    ──► [wrapper] ────────────────► C 함수
+C# method  ◄── [wrapper] ◄──────────────── function pointer로 부름
+
+---
+
+상대의 이름과 모양에 맞춰 부릅니다
+
+---
+
+값의 모양을 바꿉니다(String_t* ↔ char*)
+이것을 marshaling이라고 합니다
+
+---
+
+이 wrapper는 개발자가 직접 쓰지 않고 IL2CPP가 build 때 대신 씁니다
+attribute는 IL2CPP에게 "여기에 wrapper를 만들어 달라"고 알려 주는 표시
+
+---
+
+C# → native
+
+[DllImport("__Internal")] 
+static extern void showHostMainWindow(string color);
+
+// extern       : 몸체가 C#에 없다
+// DllImport    : 몸체는 native의 showHostMainWindow라는 C 함수다
+// "__Internal" : 그 C 함수가 같은 파일(UnityFramework) 안에 있다
+
+IL2CPP는 이 선언을 보고 wrapper를 씁니다
+
+---
+
+native → C#
+
+native가 부를 줄 아는 것은 C 함수의 주소뿐
+
+C# method 앞에 C 모양의 wrapper를 세워
+
+build 때 미리 표시해 둔 method에만 wrapper를 만들어 두는데
+그 표시가 MonoPInvokeCallback
+
+---
+
+[AOT.MonoPInvokeCallback(typeof(IntCallback))] 
+static void A_OnInt(int value) { ... }
+
+// MonoPInvokeCallback : 이 method 앞에 native용 wrapper를 만들어 달라는 표시
+
+---
+
+엔진
+Android 앱 안에서는 libunity.so 파일
+
+내 script
+앱 안에서는 libil2cpp.so 파일에
+
+---
+
+Android의 기능(진동, 알림, 결제, 광고 SDK 같은 것)은 대부분 Java로 만들어져 있어요
+
+그래서 Unity 게임의 C# 코드가 Android 기능을 쓰려면 Java 코드를 불러야 해요
+
+---
+
+ToyBridge.java
+public static String hello() { return "hello from Java"; }
+
+var bridge = new AndroidJavaClass("com.toy.ToyBridge");   // 이 이름의 Java class를 잡아 줘
+string s = bridge.CallStatic<string>("hello");            // 그 class의 hello를 불러서, 결과를 string으로 줘
+       
+두 줄 모두 Java 쪽을 이름으로만 가리켜요
+
+---
+
+① 내 C#       "com.toy.ToyBridge의 hello를 불러 줘"   ← 이름만 들고 엔진에게 부탁
+② 엔진(C++)   Java 쪽에 이름으로 물어서 hello를 찾고, 실행시킴
+③ Java        hello() 실행 → "hello from Java"
+④ 엔진 → C#   결과를 C#에게 돌려줌 → s = "hello from Java"
+
+---
+
+.NET 기술 P/Invoke
+
+관리 코드(C#)가 그 아래 platform(OS 같은 바닥)의 native 함수를 부른다
+
+---
+
+.NET 표준 attribute DllImport
+
+P/Invoke로 부를 native 함수를 선언
+
+---
+
+그 함수가 들어 있는 library의 이름을 적는 칸
+
+특별한 뜻이 정해진 이름이 몇 개
+
+---
+
+platform invoke
+
+관리 코드가 platform의 native 함수를 부르는 것
+
+---
+
+platform invoke
+관리 코드 (C#)  ── invoke(부른다) ──►  platform의 native 함수 (예: Windows API)
+
+---
+
+처음 .NET Framework는 Windows용
+Windows 말투가 남은 것
+
+Windows에서는 native 함수가 DLL 파일에 들어 있습니다. 
+
+DLL이 함수를 밖에 내놓는 것을 export, 
+그 함수를 가져다 쓰는 것을 import
+
+DllImport는 "이 method의 몸체는 DLL이 내놓은 함수를 가져다 쓴다"는 뜻
+
+---
+
+.NET과 Mono가 다른 OS에서도 돌게 되면서 
+실제 파일은 .so나 .dylib로 바뀌었습니다. 
+
+iOS의 "__Internal"처럼 따로 된 파일이 없는 경우도 생겼습니다. 
+
+그래도 이름은 그대로 남았습니다
+
+---
+
+DllImport
+
+.NET의 System.Runtime.InteropServices namespace에 있는 표준 부품
+
+---
+
+[DllImport("MyLibrary")] static extern void Frobnicate();
+
+runtime이 OS에 맞춰 
+MyLibrary.dll
+libMyLibrary.so
+libMyLibrary.dylib를 찾는다
+
+---
+
+Mono는 Unity의 scripting backend 중 하나
+
+---
+
+① 엔진 → Java 쪽 : "com/toy/ToyBridge 라는 class 있어?"                  → class 번호표를 받음
+② 엔진 → Java 쪽 : "그 class에 hello, 모양은 ()Ljava/lang/String; 있어?"  → method 번호표를 받음
+③ 엔진 → Java 쪽 : "이 번호표 두 개로 실행해 줘"                           → hello() 실행, "hello from Java"
+
+실제로 대답하는 건 ART(Android Runtime)
+
+---
+
+()Ljava/lang/String;
+// ()                  : 인자 없음
+// Ljava/lang/String;  : java.lang.String 을 돌려줌 (class 이름을 L 과 ; 로 감싸는 규칙)
+
+이름이 같은 함수를 인자만 다르게 해서 여러 개 둘 수 있어
+이름만으로는 하나를 못 골라. 
+이 모양 문자열을 signature라고 불러
+
+---
+
+AndroidJNI.FindClass("com/toy/ToyBridge")
+
+AndroidJNI.GetStaticMethodID(toyBridgeClassHandle, "hello", "()Ljava/lang/String;")
+
+AndroidJNI.CallStaticStringMethod(toyBridgeClassHandle, helloMethodHandle, new jvalue[0])
+
+---
+
+Android 쪽 일은 Java에서 먼저 알게 되는 경우가 많아
+광고를 끝까지 봤다, 결제가 끝났다, 버튼이 눌렸다
+
+그 소식을 게임(C#)에 알려 줘야하니까 Java가 C#을 불러
+
+---
+
+Java
+public class ToyBridge
+{
+  public static void sayHelloToUnity()
+  {
+    com.unity3d.player.UnityPlayer.UnitySendMessage("ToyCube", "OnHello", "hi from Java");
+  }
+}
+
+C#
+public class Spinner : MonoBehaviour      // scene의 ToyCube Object에 붙어 있는 script
+{
+  public void OnHello(string messageFromJava)
+  {
+    Debug.Log("Java가 보낸 말: " + messageFromJava);
+  }
+}
+
+---
+
+com.unity3d.player.UnityPlayer.UnitySendMessage
+
+"ToyCube"       scene 안에 있는 GameObject의 이름
+"OnHello"       그 물체에 붙은 script의 함수 이름
+"hi from Java"  넘길 글자 
+
+---
